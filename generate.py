@@ -107,45 +107,18 @@ def fetch_stats():
         )["user"]["contributionsCollection"]
         commits += c["totalCommitContributions"] + c["restrictedContributionsCount"]
 
-    # lines of code added/removed by me, on default branches of owned non-fork repos
-    added = removed = 0
-    for r in repos:
-        if r["isFork"] or not r["defaultBranchRef"]:
-            continue
-        owner, name = r["nameWithOwner"].split("/")
-        cursor = None
-        while True:
-            try:
-                h = gql(
-                    """query($o:String!,$n:String!,$id:ID!,$after:String){ repository(owner:$o,name:$n){
-                        defaultBranchRef{ target{ ... on Commit{
-                          history(first:100, after:$after, author:{id:$id}){
-                            pageInfo{hasNextPage endCursor} nodes{additions deletions}}}}}}}""",
-                    {"o": owner, "n": name, "id": uid, "after": cursor},
-                )["repository"]["defaultBranchRef"]["target"]["history"]
-            except Exception:
-                break  # empty or inaccessible repo: skip
-            for n in h["nodes"]:
-                added += n["additions"]
-                removed += n["deletions"]
-            if not h["pageInfo"]["hasNextPage"]:
-                break
-            cursor = h["pageInfo"]["endCursor"]
-
     return {
         "repos": total_repos,
         "contributed": u["repositoriesContributedTo"]["totalCount"],
         "stars": stars,
         "commits": commits,
         "followers": u["followers"]["totalCount"],
-        "added": added,
-        "removed": removed,
     }
 
 
 def mock_stats():
     return {"repos": 70, "contributed": 12, "stars": 18, "commits": 2431,
-            "followers": 14, "added": 523178, "removed": 76902}
+            "followers": 14}
 
 
 # ---------- rendering ----------
@@ -206,10 +179,6 @@ def build_info_lines(s):
             out.append(kv_stats_line("Stars", [(fmt(s["stars"]), C_VAL)]))
             out.append(kv_stats_line("Commits", [(fmt(s["commits"]), C_VAL)]))
             out.append(kv_stats_line("Followers", [(fmt(s["followers"]), C_VAL)]))
-            out.append(kv_stats_line("Lines of Code", [
-                (fmt(s["added"] - s["removed"]), C_VAL), (" ( ", C_TEXT),
-                (fmt(s["added"]) + "++", C_ADD), (", ", C_TEXT),
-                (fmt(s["removed"]) + "--", C_DEL), (" )", C_TEXT)]))
     return out
 
 
